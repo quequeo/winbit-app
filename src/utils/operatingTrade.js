@@ -191,7 +191,7 @@ export const formatOperatingRatioR = (value, isPositive) => {
 import { BUENOS_AIRES_TZ, getZonedHour, getZonedYmd } from './operatingCalendarRange';
 
 /** Hora de publicación del resultado operativo diario (hora Argentina). */
-export const OPERATING_RESULT_PUBLISH_HOUR = 18;
+export const OPERATING_RESULT_PUBLISH_HOUR = 19;
 
 export const operatingDateKey = (dateValue) => {
   const raw = String(dateValue ?? '').trim();
@@ -254,8 +254,8 @@ const OPERATING_RESULT_MONTHS = [
 ];
 
 /**
- * Día del último cierre de saldos (18:00 Argentina).
- * Antes de las 18:00 → día anterior; desde las 18:00 → día actual.
+ * Día del último cierre de saldos (19:00 Argentina).
+ * Antes de las 19:00 → día anterior; desde las 19:00 → día actual.
  */
 export const getLastSettlementDateKey = (now = new Date()) => {
   const todayKey = todayDateKey(now);
@@ -263,7 +263,7 @@ export const getLastSettlementDateKey = (now = new Date()) => {
   return shiftDateKey(todayKey, -1);
 };
 
-/** Label fijo de “Última actualización” del ciclo de 18:00 h (UTC-3). */
+/** Label fijo de “Última actualización” del ciclo de 19:00 h (UTC-3). */
 export const formatSettlementLastUpdateLabel = (now = new Date()) => {
   const dateKey = getLastSettlementDateKey(now);
   const [year, month, day] = dateKey.split('-').map(Number);
@@ -272,7 +272,7 @@ export const formatSettlementLastUpdateLabel = (now = new Date()) => {
   return `${day} ${monthAbbrev} ${year} · ${hh}:00 · UTC-3`;
 };
 
-/** El inversor ve resultados operativos del día solo a partir de las 18:00 h (Argentina). */
+/** El inversor ve resultados operativos del día solo a partir de las 19:00 h (Argentina). */
 export const isOperatingResultPublished = (dateValue, now = new Date()) => {
   const resultKey = operatingDateKey(dateValue);
   if (!resultKey) return true;
@@ -290,7 +290,7 @@ export const filterPublishedOperatingResults = (rows, now = new Date()) =>
     return isOperatingResultPublished(row?.date, now);
   });
 
-/** Hora fija de acreditación visible al inversor (18:00 h Argentina). */
+/** Hora fija de acreditación visible al inversor (19:00 h Argentina). */
 export const formatOperatingResultDateTime = (dateValue, t) => {
   const dateKey = operatingDateKey(dateValue);
   if (!dateKey) return '';

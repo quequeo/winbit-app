@@ -255,7 +255,7 @@ describe('operatingTrade', () => {
 
     const t = (key, fallback) => fallback ?? key;
 
-    it('hides same-day results before 18:00 Argentina', () => {
+    it('hides same-day results before 19:00 Argentina', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-07-13T20:00:00.000Z'));
 
@@ -268,7 +268,15 @@ describe('operatingTrade', () => {
       ).toEqual([{ movement: 'DEPOSIT', date: '2026-07-13T17:00:00.000Z' }]);
     });
 
-    it('shows same-day results from 18:00 Argentina onward', () => {
+    it('still hides same-day results between 18:00 and 19:00 Argentina', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-07-13T21:30:00.000Z')); // 18:30 AR
+
+      expect(isOperatingResultPublished('2026-07-13T17:00:00.000Z')).toBe(false);
+      expect(getLastSettlementDateKey()).toBe('2026-07-12');
+    });
+
+    it('shows same-day results from 19:00 Argentina onward', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-07-13T22:30:00.000Z'));
 
@@ -282,24 +290,24 @@ describe('operatingTrade', () => {
       expect(isOperatingResultPublished('2026-07-12T17:00:00.000Z')).toBe(true);
     });
 
-    it('formats operating result datetime at 18:00', () => {
+    it('formats operating result datetime at 19:00', () => {
       expect(formatOperatingResultDateTime('2026-07-13T17:00:00.000Z', t)).toBe(
-        '13 Jul 2026 · 18:00',
+        '13 Jul 2026 · 19:00',
       );
     });
 
-    it('shows previous day 18:00 as last settlement before publish hour', () => {
+    it('shows previous day 19:00 as last settlement before publish hour', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-07-13T20:00:00.000Z')); // 17:00 AR
       expect(getLastSettlementDateKey()).toBe('2026-07-12');
-      expect(formatSettlementLastUpdateLabel()).toBe('12 Jul 2026 · 18:00 · UTC-3');
+      expect(formatSettlementLastUpdateLabel()).toBe('12 Jul 2026 · 19:00 · UTC-3');
     });
 
-    it('shows today 18:00 as last settlement after publish hour', () => {
+    it('shows today 19:00 as last settlement after publish hour', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-07-13T22:30:00.000Z')); // 19:30 AR
       expect(getLastSettlementDateKey()).toBe('2026-07-13');
-      expect(formatSettlementLastUpdateLabel()).toBe('13 Jul 2026 · 18:00 · UTC-3');
+      expect(formatSettlementLastUpdateLabel()).toBe('13 Jul 2026 · 19:00 · UTC-3');
     });
   });
 });

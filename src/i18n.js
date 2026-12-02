@@ -189,7 +189,7 @@ const resources = {
           'Material informativo. La operatoria con derivados implica riesgo y los resultados pueden variar según las condiciones de mercado. Rendimientos pasados no garantizan resultados futuros.',
         status: {
           lastUpdate: 'Última actualización',
-          settlementNote: 'Los resultados del día se acreditan a las 18:00 (UTC-3).',
+          settlementNote: 'Los resultados del día se acreditan a las 19:00 (UTC-3).',
           currentPeriod: 'Período',
           processed: 'Procesado',
           pending: 'Pendiente',
@@ -226,7 +226,7 @@ const resources = {
           long: 'Long',
           short: 'Short',
           emptyTitle: 'Sin operativa reciente',
-          emptyDescription: 'Los resultados del día aparecen después de las 18:00.',
+          emptyDescription: 'Los resultados del día aparecen después de las 19:00.',
         },
         demo: {
           movements: {
@@ -385,7 +385,7 @@ const resources = {
         copy: 'Copiar',
         copied: '✓ ¡Copiado!',
         processingHoursTitle: 'Horario de procesamiento:',
-        processingHoursLine1: 'Solicitudes hasta 16:00 h → se procesan a las 18:00 h.',
+        processingHoursLine1: 'Solicitudes hasta 16:00 h → se procesan a las 19:00 h.',
         processingHoursLine2: 'Solicitudes posteriores → 08:00 h del día hábil siguiente.',
         depositButton: '¿Ya realizaste tu depósito?',
         depositButtonAction: 'Informar depósito',
@@ -476,7 +476,7 @@ const resources = {
         },
         processingHoursTitle: 'Horario de procesamiento',
         processingHoursUntil: 'Hasta 16:00 h',
-        processingHoursUntilDetail: 'Se procesa a las 18:00 h.',
+        processingHoursUntilDetail: 'Se procesa a las 19:00 h.',
         processingHoursAfter: 'Después de 16:00 h',
         processingHoursAfterDetail: 'Se procesa a las 08:00 h del día hábil siguiente.',
         processingHoursReceipt: 'Comprobante',
@@ -991,7 +991,7 @@ const resources = {
           'Informational material. Derivatives trading involves risk and results may vary depending on market conditions. Past performance does not guarantee future results.',
         status: {
           lastUpdate: 'Last update',
-          settlementNote: 'Daily results are credited at 18:00 (UTC-3).',
+          settlementNote: 'Daily results are credited at 19:00 (UTC-3).',
           currentPeriod: 'Period',
           processed: 'Processed',
           pending: 'Pending',
@@ -1029,7 +1029,7 @@ const resources = {
           long: 'Long',
           short: 'Short',
           emptyTitle: 'No recent operations',
-          emptyDescription: 'Daily results appear after 18:00.',
+          emptyDescription: 'Daily results appear after 19:00.',
         },
         demo: {
           movements: {
@@ -1186,7 +1186,7 @@ const resources = {
         copy: 'Copy',
         copied: '✓ Copied!',
         processingHoursTitle: 'Processing hours:',
-        processingHoursLine1: 'Requests until 16:00 h → processed at 18:00 h.',
+        processingHoursLine1: 'Requests until 16:00 h → processed at 19:00 h.',
         processingHoursLine2: 'Requests after that → 08:00 h the next business day.',
         depositButton: 'Already made your deposit?',
         depositButtonAction: 'Report deposit',
@@ -1277,7 +1277,7 @@ const resources = {
         },
         processingHoursTitle: 'Processing hours',
         processingHoursUntil: 'Until 16:00 h',
-        processingHoursUntilDetail: 'Processed at 18:00 h.',
+        processingHoursUntilDetail: 'Processed at 19:00 h.',
         processingHoursAfter: 'After 16:00 h',
         processingHoursAfterDetail: 'Processed at 08:00 h the next business day.',
         processingHoursReceipt: 'Receipt',
