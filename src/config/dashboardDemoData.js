@@ -10,7 +10,7 @@ export const dashboardDemoData = {
   monthReturnPct: -1.9,
   yearReturnUsd: -285.43,
   yearReturnPct: -1.9,
-  lastUpdateLabel: '10 Jun 2026 · 18:00 · UTC-3',
+  lastUpdateLabel: '10 Jun 2026 · 19:00 · UTC-3',
   nextFeeCutLabel: '01 Jul 2026',
   reportMonthLabel: 'Junio 2026',
   chartPeriodLabel: '10 Mar 2026 – 10 Jun 2026',
