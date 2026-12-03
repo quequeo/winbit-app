@@ -22,7 +22,11 @@ service firebase.storage {
     
     // Reglas para la carpeta "deposits"
     match /deposits/{fileName} {
-      allow read: if isAuthenticated();
+      // Solo se puede leer un comprobante puntual (get), no listar la carpeta.
+      // La app abre cada comprobante con el enlace de descarga que guardó al
+      // subirlo (lleva su propio token), así que no necesita listar nada.
+      allow get: if isAuthenticated();
+      allow list: if false;
 
       // Inversores con email/password usan sesión anónima de Firebase Auth
       // para satisfacer este check sin requerir Google Sign-In.
