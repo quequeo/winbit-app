@@ -16,10 +16,9 @@ const normalizeMovement = (movement) =>
     .trim()
     .toUpperCase();
 
-const resolveNotificationStatus = (status) => {
-  if (status === 'APPROVED') return 'COMPLETED';
-  return status;
-};
+// APPROVED: solicitud aprobada que se refleja en el capital a las 19:00 h
+// (el backend la manda así hasta esa hora; después llega el movimiento COMPLETED).
+const resolveNotificationStatus = (status) => status;
 
 export const getDismissedNotificationIds = () => {
   try {
@@ -50,6 +49,8 @@ const resolveTitle = (status, isDeposit, t) => {
   if (status === 'COMPLETED' && !isDeposit) return t('notifications.items.withdrawalCompleted');
   if (status === 'CANCELLED' && isDeposit) return t('notifications.items.depositCancelled');
   if (status === 'CANCELLED' && !isDeposit) return t('notifications.items.withdrawalCancelled');
+  if (status === 'APPROVED' && isDeposit) return t('notifications.items.depositApproved');
+  if (status === 'APPROVED' && !isDeposit) return t('notifications.items.withdrawalApproved');
   return t('notifications.items.requestUpdate');
 };
 
@@ -57,6 +58,7 @@ const resolveStatusLabel = (status, t) => {
   if (status === 'REJECTED') return t('common.status.rejected');
   if (status === 'PENDING') return t('common.status.pending');
   if (status === 'CANCELLED') return t('common.status.cancelled');
+  if (status === 'APPROVED') return t('common.status.approved');
   return t('common.status.completed');
 };
 
