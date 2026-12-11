@@ -19,6 +19,7 @@ import {
   getLastSettlementDateKey,
   getOperatingDurationMinutes,
   isOperatingResultPublished,
+  msUntilNextOperatingPublish,
   operatingDailyPercent,
   operatingDateKey,
   resolveOperatingDirection,
@@ -301,6 +302,21 @@ describe('operatingTrade', () => {
       vi.setSystemTime(new Date('2026-07-13T20:00:00.000Z')); // 17:00 AR
       expect(getLastSettlementDateKey()).toBe('2026-07-12');
       expect(formatSettlementLastUpdateLabel()).toBe('12 Jul 2026 · 19:00 · UTC-3');
+    });
+
+    it('counts the time left until today 19:00 Argentina before the publish hour', () => {
+      const now = new Date('2026-12-10T20:00:00.000Z'); // 17:00 AR
+      expect(msUntilNextOperatingPublish(now)).toBe(2 * 60 * 60 * 1000);
+    });
+
+    it('counts the time left until tomorrow 19:00 Argentina from the publish hour', () => {
+      expect(msUntilNextOperatingPublish(new Date('2026-12-10T22:00:00.000Z'))).toBe(
+        24 * 60 * 60 * 1000,
+      );
+      // 22:30 AR is already the next day in UTC: next publish is still 11/12 19:00 AR.
+      expect(msUntilNextOperatingPublish(new Date('2026-12-11T01:30:00.000Z'))).toBe(
+        20.5 * 60 * 60 * 1000,
+      );
     });
 
     it('shows today 19:00 as last settlement after publish hour', () => {

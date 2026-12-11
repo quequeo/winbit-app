@@ -9,6 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { RequestNotificationsProvider } from './components/features/requests/RequestNotificationsProvider';
 import { InstallAppBanner } from './components/features/install/InstallAppBanner';
+import { OperatingPublishRefresh } from './components/features/dashboard/OperatingPublishRefresh';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const DashboardPage = lazy(() =>
@@ -50,6 +51,7 @@ export const App = () => {
                     path="/*"
                     element={
                       <ProtectedRoute>
+                        <OperatingPublishRefresh />
                         <Header />
                         <main className="app-main flex-1 container mx-auto px-4 py-4 md:px-8 md:py-8">
                           <Suspense fallback={<PageFallback />}>
