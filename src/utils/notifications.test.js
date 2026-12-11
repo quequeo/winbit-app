@@ -135,6 +135,26 @@ describe('notifications', () => {
     expect(items.every((item) => item.statusLabel === 'common.status.cancelled')).toBe(true);
   });
 
+  it('labels approvals that show in the capital at 19:00 as approved, not completed', () => {
+    const items = buildNotificationItems(
+      [
+        {
+          id: 'request_c',
+          movement: 'WITHDRAWAL',
+          status: 'APPROVED',
+          amount: 1000,
+          date: '2026-12-10T20:30:00.000Z',
+          reflectsAt: '2026-12-10T22:00:00.000Z',
+        },
+      ],
+      t,
+    );
+
+    expect(items[0].status).toBe('APPROVED');
+    expect(items[0].title).toBe('notifications.items.withdrawalApproved');
+    expect(items[0].statusLabel).toBe('common.status.approved');
+  });
+
   it('hides dismissed notification ids', () => {
     dismissNotificationId('1');
     expect(getDismissedNotificationIds()).toContain('1');
