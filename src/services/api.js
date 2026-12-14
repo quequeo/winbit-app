@@ -123,6 +123,8 @@ export const getInvestorData = async (email) => {
       strategyReturnAllFrom,
       annualReturnUsd: portfolio?.annualReturnUSD ?? 0,
       annualReturnPct: portfolio?.annualReturnPercent ?? 0,
+      // Lo que puede pedir retirar (misma regla que valida el backend). null si no lo manda.
+      availableToWithdrawUsd: portfolio?.availableToWithdrawUSD ?? null,
       lastUpdated: portfolio?.updatedAt ?? new Date().toISOString(),
       historicalData: [], // Se obtiene por separado con getInvestorHistory
     };
@@ -181,6 +183,8 @@ export const getInvestorHistory = async (email) => {
         walletAddress: item.walletAddress ?? item.wallet_address ?? null,
         lemontag: item.lemontag ?? null,
         cancelledAt: item.cancelledAt ?? item.cancelled_at ?? null,
+        // Solicitud aprobada (status APPROVED): cuándo se refleja en el capital (19:00 h).
+        reflectsAt: item.reflectsAt ?? null,
         tradingFeePeriodLabel: item.tradingFeePeriodLabel ?? null,
         tradingFeePercentage: item.tradingFeePercentage ?? null,
         tradingFeeSource: item.tradingFeeSource ?? null,
@@ -328,10 +332,13 @@ export const getPaymentMethods = async (flow = 'withdrawal') => {
  * @param {number} amount - Monto a retirar
  * @returns {Promise<{data: object | null, error: string | null}>}
  */
-export const getWithdrawalFeePreview = async (email, amount) => {
+export const getWithdrawalFeePreview = async (email, amount, { replacesRequestId } = {}) => {
   try {
     const encodedEmail = encodeURIComponent(email);
-    const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}/withdrawal_fee_preview?amount=${amount}`;
+    const replaces = replacesRequestId
+      ? `&replacesRequestId=${encodeURIComponent(replacesRequestId)}`
+      : '';
+    const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}/withdrawal_fee_preview?amount=${amount}${replaces}`;
 
     const response = await silentFetch(url);
 

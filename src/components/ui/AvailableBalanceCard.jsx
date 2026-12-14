@@ -11,8 +11,10 @@ export const AvailableBalanceCard = ({
   availableForWithdrawal,
   portfolioBalance,
   pendingWithdrawals = 0,
+  approvedWithdrawals = 0,
   pendingFees = 0,
   pendingAdjustments = 0,
+  unpublished = 0,
   className = '',
 }) => {
   const { t } = useTranslation();
@@ -22,7 +24,12 @@ export const AvailableBalanceCard = ({
   const mask = (value) => (visible ? formatUsdDisplay(value) : '••••••');
   const maskDeduction = (value) =>
     visible ? formatUsdSignedDisplay(-Math.abs(Number(value) || 0)) : '••••••';
-  const showBreakdown = pendingWithdrawals > 0 || pendingFees > 0 || pendingAdjustments > 0;
+  const showBreakdown =
+    pendingWithdrawals > 0 ||
+    approvedWithdrawals > 0 ||
+    pendingFees > 0 ||
+    pendingAdjustments > 0 ||
+    unpublished > 0;
 
   const renderMainBalance = () => {
     if (!visible) {
@@ -98,6 +105,24 @@ export const AvailableBalanceCard = ({
                   </dt>
                   <dd className="text-negative tabular-nums font-medium">
                     {maskDeduction(pendingWithdrawals)}
+                  </dd>
+                </div>
+              ) : null}
+              {approvedWithdrawals > 0 ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-muted">
+                    {t('withdrawals.breakdown.approvedWithdrawals')}
+                  </dt>
+                  <dd className="text-negative tabular-nums font-medium">
+                    {maskDeduction(approvedWithdrawals)}
+                  </dd>
+                </div>
+              ) : null}
+              {unpublished > 0 ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-muted">{t('withdrawals.breakdown.unpublished')}</dt>
+                  <dd className="text-negative tabular-nums font-medium">
+                    {maskDeduction(unpublished)}
                   </dd>
                 </div>
               ) : null}

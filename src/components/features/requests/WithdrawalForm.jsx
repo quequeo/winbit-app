@@ -196,7 +196,11 @@ export const WithdrawalForm = ({
     setLoading(true);
     setMessage(null);
 
-    const preview = await getWithdrawalFeePreview(userEmail, withdrawalAmount);
+    const preview = await getWithdrawalFeePreview(
+      userEmail,
+      withdrawalAmount,
+      correction ? { replacesRequestId: parseRequestIdFromHistoryId(correction.id) } : {},
+    );
 
     setLoading(false);
 

@@ -180,6 +180,27 @@ describe('api service', () => {
       expect(result.data.monthReturnNetUsd).toBeNull();
     });
 
+    it('maps the capital available to withdraw from the backend', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            investor: { email: 'test@example.com', name: 'Test' },
+            portfolio: {
+              currentBalance: 10100,
+              totalInvested: 10000,
+              availableToWithdrawUSD: 9898,
+            },
+          },
+        }),
+      });
+
+      const result = await getInvestorData('test@example.com');
+      expect(result.data.balance).toBe(10100);
+      expect(result.data.availableToWithdrawUsd).toBe(9898);
+    });
+
     it('maps the net figures of the monthly report', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -789,6 +810,14 @@ describe('api service', () => {
       expect(result.data.feeAmount).toBe(60);
       expect(result.data.pendingProfit).toBe(200);
       expect(result.error).toBeNull();
+    });
+
+    it('sends the pending request being corrected, so its amount is not held back', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: {} }) });
+
+      await getWithdrawalFeePreview('test@example.com', 1000, { replacesRequestId: 'abc-123' });
+
+      expect(mockFetch.mock.calls.at(-1)[0]).toContain('amount=1000&replacesRequestId=abc-123');
     });
 
     it('returns error when API returns error', async () => {

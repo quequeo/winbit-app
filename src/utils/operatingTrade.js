@@ -188,9 +188,19 @@ export const formatOperatingRatioR = (value, isPositive) => {
   return `${sign}${formatted}R`;
 };
 
-import { BUENOS_AIRES_TZ, getZonedHour, getZonedYmd } from './operatingCalendarRange';
+import {
+  BUENOS_AIRES_TZ,
+  getZonedHour,
+  getZonedYmd,
+  zonedMidnightMs,
+} from './operatingCalendarRange';
 
-/** Hora de publicación del resultado operativo diario (hora Argentina). */
+/**
+ * Hora de publicación del resultado operativo diario (hora Argentina).
+ * El backend aplica el mismo corte (InvestorPublication en winbit-rails):
+ * antes de esta hora la API no devuelve la operativa del día ni la suma al
+ * capital o a los rendimientos. El filtro de la app queda como segunda barrera.
+ */
 export const OPERATING_RESULT_PUBLISH_HOUR = 19;
 
 export const operatingDateKey = (dateValue) => {
@@ -261,6 +271,21 @@ export const getLastSettlementDateKey = (now = new Date()) => {
   const todayKey = todayDateKey(now);
   if (getZonedHour(now) >= OPERATING_RESULT_PUBLISH_HOUR) return todayKey;
   return shiftDateKey(todayKey, -1);
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Milisegundos hasta la próxima publicación de las 19:00 h (Argentina). */
+export const msUntilNextOperatingPublish = (now = new Date()) => {
+  const publishMsOn = (dateKey) => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return zonedMidnightMs(year, month, day) + OPERATING_RESULT_PUBLISH_HOUR * HOUR_MS;
+  };
+
+  const todayKey = todayDateKey(now);
+  let publishMs = publishMsOn(todayKey);
+  if (publishMs <= now.getTime()) publishMs = publishMsOn(shiftDateKey(todayKey, 1));
+  return publishMs - now.getTime();
 };
 
 /** Label fijo de “Última actualización” del ciclo de 19:00 h (UTC-3). */

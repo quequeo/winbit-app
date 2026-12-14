@@ -33,6 +33,13 @@ export const STATUS_CONFIG = {
     cls: 'badge-cancelled',
     dotCls: 'bg-text-dim',
   },
+  // Aprobada, se refleja en el capital a las 19:00 h (InvestorPublication en el backend).
+  APPROVED: {
+    labelKey: 'common.status.approved',
+    labelFallback: 'Aprobado · se refleja a las 19 h',
+    cls: 'badge-pending',
+    dotCls: 'bg-warning',
+  },
 };
 
 export const DEPOSIT_STATUS_CONFIG = {
@@ -59,6 +66,12 @@ export const DEPOSIT_STATUS_CONFIG = {
     labelFallback: 'Cancelado',
     cls: 'badge-cancelled',
     dotCls: 'bg-text-dim',
+  },
+  APPROVED: {
+    labelKey: 'common.status.approved',
+    labelFallback: 'Aprobado · se refleja a las 19 h',
+    cls: 'badge-pending',
+    dotCls: 'bg-warning',
   },
 };
 
@@ -94,11 +107,14 @@ export const buildPaymentMethodOption = (method) => {
   };
 };
 
-export const sumPendingAmount = (rows, movementType) =>
+export const sumAmountByStatus = (rows, movementType, status) =>
   (Array.isArray(rows) ? rows : [])
     .filter(
       (r) =>
         String(r?.movement ?? '').toUpperCase() === movementType &&
-        String(r?.status ?? '').toUpperCase() === 'PENDING',
+        String(r?.status ?? '').toUpperCase() === status,
     )
     .reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+export const sumPendingAmount = (rows, movementType) =>
+  sumAmountByStatus(rows, movementType, 'PENDING');

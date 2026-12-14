@@ -42,6 +42,7 @@ const resources = {
           pending: 'Pendiente',
           rejected: 'Rechazado',
           cancelled: 'Cancelado',
+          approved: 'Aprobado · se refleja a las 19 h',
         },
       },
       errors: {
@@ -73,6 +74,8 @@ const resources = {
           withdrawalCompleted: 'Retiro completado',
           depositCancelled: 'Depósito cancelado',
           withdrawalCancelled: 'Retiro cancelado',
+          depositApproved: 'Depósito aprobado: se refleja en tu capital a las 19 h',
+          withdrawalApproved: 'Retiro aprobado: se refleja en tu capital a las 19 h',
         },
       },
       sheets: {
@@ -447,6 +450,8 @@ const resources = {
           pendingFees: 'Comisiones pendientes',
           pendingWithdrawals: 'Retiros pendientes',
           pendingAdjustments: 'Ajustes pendientes',
+          approvedWithdrawals: 'Retiros aprobados (se reflejan a las 19 h)',
+          unpublished: 'Movimientos de hoy (se reflejan a las 19 h)',
           available: 'Disponible para retiro',
         },
         confirm: {
@@ -843,6 +848,7 @@ const resources = {
           pending: 'Pending',
           rejected: 'Rejected',
           cancelled: 'Cancelled',
+          approved: 'Approved · shows at 7 pm',
         },
       },
       errors: {
@@ -875,6 +881,8 @@ const resources = {
           withdrawalCompleted: 'Withdrawal completed',
           depositCancelled: 'Deposit cancelled',
           withdrawalCancelled: 'Withdrawal cancelled',
+          depositApproved: 'Deposit approved: shows in your capital at 7 pm',
+          withdrawalApproved: 'Withdrawal approved: shows in your capital at 7 pm',
         },
       },
       sheets: {
@@ -1248,6 +1256,8 @@ const resources = {
           pendingFees: 'Pending fees',
           pendingWithdrawals: 'Pending withdrawals',
           pendingAdjustments: 'Pending adjustments',
+          approvedWithdrawals: 'Approved withdrawals (shown at 7 pm)',
+          unpublished: "Today's movements (shown at 7 pm)",
           available: 'Available for withdrawal',
         },
         confirm: {

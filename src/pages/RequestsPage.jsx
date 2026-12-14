@@ -131,8 +131,9 @@ export const RequestsPage = () => {
       computeWithdrawableBalance({
         portfolioBalance: data?.balance ?? 0,
         history: history ?? [],
+        serverAvailable: data?.availableToWithdrawUsd,
       }),
-    [data?.balance, history],
+    [data?.balance, data?.availableToWithdrawUsd, history],
   );
 
   // Al corregir, el monto de la solicitud original deja de estar reservado.
@@ -167,8 +168,10 @@ export const RequestsPage = () => {
             availableForWithdrawal={balanceBreakdown.availableForWithdrawal}
             portfolioBalance={balanceBreakdown.portfolioBalance}
             pendingWithdrawals={balanceBreakdown.pendingWithdrawals}
+            approvedWithdrawals={balanceBreakdown.approvedWithdrawals}
             pendingFees={balanceBreakdown.pendingFees}
             pendingAdjustments={balanceBreakdown.pendingAdjustments}
+            unpublished={balanceBreakdown.unpublished}
           />
           <WithdrawalForm
             userName={data?.name || user?.displayName || 'Investor'}

@@ -15,6 +15,10 @@ vi.mock('./components/layout/ProtectedRoute', () => ({
   ProtectedRoute: ({ children }) => <div>{children}</div>,
 }));
 
+vi.mock('./components/features/dashboard/OperatingPublishRefresh', () => ({
+  OperatingPublishRefresh: () => null,
+}));
+
 vi.mock('./components/layout/Header', () => ({
   Header: () => <div>Header</div>,
 }));
