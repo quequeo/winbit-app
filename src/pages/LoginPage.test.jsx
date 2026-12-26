@@ -3,8 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { LoginPage } from './LoginPage';
 import { useAuth } from '../hooks/useAuth';
+import { requestPasswordReset } from '../services/api';
 
 vi.mock('../hooks/useAuth');
+vi.mock('../services/api', () => ({
+  requestPasswordReset: vi.fn(),
+}));
 
 const defaultMock = {
   user: null,
@@ -266,5 +270,69 @@ describe('LoginPage install hint', () => {
 
     renderAt('/login');
     expect(screen.queryByRole('link', { name: 'Ver cómo instalarla' })).not.toBeInTheDocument();
+  });
+
+  describe('session notices and forgot password', () => {
+    it('asks for the password again with the email already filled in', () => {
+      useAuth.mockReturnValue({
+        ...defaultMock,
+        authNotice: 'Por seguridad, ingresá de nuevo tu contraseña.',
+        reloginEmail: 'ana@example.com',
+      });
+
+      renderAt('/login');
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Por seguridad, ingresá de nuevo tu contraseña.',
+      );
+      expect(screen.getByPlaceholderText('tu@email.com')).toHaveValue('ana@example.com');
+      expect(screen.getByPlaceholderText('Tu contraseña')).toBeInTheDocument();
+    });
+
+    it('sends the reset link from "Olvidaste tu contraseña"', async () => {
+      useAuth.mockReturnValue({ ...defaultMock, clearAuthNotice: vi.fn() });
+      requestPasswordReset.mockResolvedValueOnce({
+        message: 'Si el email corresponde a una cuenta de Winbit, te enviamos un enlace.',
+        error: null,
+      });
+
+      renderAt('/login');
+      switchToEmailMode();
+      fireEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+      fireEvent.change(screen.getByPlaceholderText('tu@email.com'), {
+        target: { value: ' ana@example.com ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent('te enviamos un enlace');
+      expect(requestPasswordReset).toHaveBeenCalledWith('ana@example.com');
+      expect(screen.queryByRole('button', { name: 'Enviar enlace' })).not.toBeInTheDocument();
+    });
+
+    it('shows the error when the reset link cannot be requested', async () => {
+      useAuth.mockReturnValue(defaultMock);
+      requestPasswordReset.mockResolvedValueOnce({ message: null, error: 'Demasiados intentos' });
+
+      renderAt('/login');
+      switchToEmailMode();
+      fireEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+      fireEvent.change(screen.getByPlaceholderText('tu@email.com'), {
+        target: { value: 'ana@example.com' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos');
+    });
+
+    it('goes back from the forgot form to the password form', () => {
+      useAuth.mockReturnValue(defaultMock);
+
+      renderAt('/login');
+      switchToEmailMode();
+      fireEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Volver a ingresar con contraseña' }));
+
+      expect(screen.getByPlaceholderText('Tu contraseña')).toBeInTheDocument();
+    });
   });
 });
