@@ -812,6 +812,27 @@
     text-align: center;
   }
 
+  .login-panel__notice {
+    margin-top: 1.125rem;
+    padding: 0.75rem 0.875rem;
+    background: rgba(71, 151, 133, 0.12);
+    border: 1px solid rgba(71, 151, 133, 0.35);
+    color: var(--login-cream);
+    border-radius: 12px;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    text-align: center;
+  }
+
+  .login-panel__hint {
+    margin: 0;
+    color: var(--login-cream-soft);
+    font-family: var(--wb-font);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    text-align: center;
+  }
+
   .login-cta {
     position: relative;
     display: block;

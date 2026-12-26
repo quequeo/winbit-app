@@ -12,6 +12,9 @@ import { InstallAppBanner } from './components/features/install/InstallAppBanner
 import { OperatingPublishRefresh } from './components/features/dashboard/OperatingPublishRefresh';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+);
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
@@ -47,6 +50,7 @@ export const App = () => {
               <Suspense fallback={<PageFallback />}>
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route
                     path="/*"
                     element={

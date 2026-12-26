@@ -4,6 +4,7 @@ import { User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { Spinner } from '../components/ui/Spinner';
 import { isDevBypassEnabled } from '../config/devAuth';
+import { requestPasswordReset } from '../services/api';
 import { useTranslation } from 'react-i18next';
 
 /** Mark Winbit W con fondo transparente (para zona crema). */
@@ -124,12 +125,18 @@ export const LoginPage = () => {
     loginWithDevBypass,
     validationError,
     clearValidationError,
+    authNotice,
+    reloginEmail,
+    clearAuthNotice,
   } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState(null);
   const [loggingIn, setLoggingIn] = useState(false);
-  const [authMode, setAuthMode] = useState('google');
-  const [email, setEmail] = useState('');
+  // 'google' | 'email' | 'forgot'
+  const [authMode, setAuthMode] = useState(reloginEmail ? 'email' : 'google');
+  const [email, setEmail] = useState(reloginEmail ?? '');
+  const [resetSent, setResetSent] = useState(null);
+  const [sendingReset, setSendingReset] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const { t } = useTranslation();
@@ -139,6 +146,14 @@ export const LoginPage = () => {
   useEffect(() => {
     setError(null);
   }, []);
+
+  // "Por seguridad, ingresá de nuevo tu contraseña": abre el ingreso con clave y con el mail cargado.
+  useEffect(() => {
+    if (reloginEmail) {
+      setAuthMode('email');
+      setEmail(reloginEmail);
+    }
+  }, [reloginEmail]);
 
   useEffect(() => {
     if (!loading && user) {
@@ -236,6 +251,27 @@ export const LoginPage = () => {
     if (clearValidationError) clearValidationError();
   };
 
+  const switchToForgot = () => {
+    setAuthMode('forgot');
+    setError(null);
+    setResetSent(null);
+    if (clearValidationError) clearValidationError();
+    if (clearAuthNotice) clearAuthNotice();
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setSendingReset(true);
+    setError(null);
+    const result = await requestPasswordReset(email.trim());
+    if (result.error) {
+      setError(result.error);
+    } else {
+      setResetSent(result.message || t('auth.forgot.sent'));
+    }
+    setSendingReset(false);
+  };
+
   return (
     <div className="login-page">
       <div className="login-page__cream" aria-hidden="true" />
@@ -312,6 +348,54 @@ export const LoginPage = () => {
 
               <LoginTrustBlock t={t} />
             </div>
+          ) : authMode === 'forgot' ? (
+            <form onSubmit={handleForgotPassword} className="login-panel__body login-panel__form">
+              <p className="login-panel__hint">{t('auth.forgot.hint')}</p>
+              <div>
+                <label htmlFor="forgot-email" className="sr-only">
+                  {t('auth.email')}
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="login-input"
+                  placeholder={t('auth.emailPlaceholder')}
+                  autoComplete="email"
+                />
+              </div>
+
+              {resetSent ? (
+                <div role="status" className="login-panel__notice">
+                  {resetSent}
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={sendingReset}
+                  className="login-cta login-cta--google disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <span className="login-cta__shape login-cta__shape--fill">
+                    <span className="login-cta-google__side" aria-hidden="true">
+                      {sendingReset ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <User strokeWidth={1.75} aria-hidden />
+                      )}
+                    </span>
+                    <span className="login-cta-google__label">
+                      {sendingReset ? t('auth.forgot.sending') : t('auth.forgot.submit')}
+                    </span>
+                  </span>
+                </button>
+              )}
+
+              <button type="button" onClick={switchToEmail} className="login-link-back">
+                {t('auth.forgot.back')}
+              </button>
+            </form>
           ) : (
             <form onSubmit={handleEmailLogin} className="login-panel__body login-panel__form">
               <div>
@@ -409,6 +493,15 @@ export const LoginPage = () => {
 
               <button
                 type="button"
+                onClick={switchToForgot}
+                disabled={loggingIn}
+                className="login-link-back disabled:opacity-60"
+              >
+                {t('auth.forgot.link')}
+              </button>
+
+              <button
+                type="button"
                 onClick={switchToGoogle}
                 disabled={loggingIn}
                 className="login-link-back disabled:opacity-60"
@@ -421,6 +514,12 @@ export const LoginPage = () => {
           )}
 
           {showInstallHint ? <LoginInstallHint t={t} /> : null}
+
+          {authNotice && !displayError ? (
+            <div role="status" className="login-panel__notice">
+              {authNotice}
+            </div>
+          ) : null}
 
           {displayError ? (
             <div role="alert" className="login-panel__error">

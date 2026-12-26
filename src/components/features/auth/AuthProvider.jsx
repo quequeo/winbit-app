@@ -1,13 +1,22 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider } from '../../../services/firebase';
-import { validateInvestor, loginWithEmailPassword as apiLoginEmail } from '../../../services/api';
+import {
+  validateInvestor,
+  loginWithEmailPassword as apiLoginEmail,
+  loginWithGoogleIdToken,
+  logoutSession,
+} from '../../../services/api';
+import { clearSessionToken, getTokenFor, onSessionExpired } from '../../../services/sessionToken';
 import { getDevBypassUser, isDevBypassEnabled } from '../../../config/devAuth';
 import { i18n } from '../../../i18n';
 
 import { AuthContext } from './AuthContext';
 
 const SESSION_KEY = 'winbit_session';
+// 2 = sesión por clave creada por la versión de la app que pide llave al servidor.
+// Una sesión sin versión es de la app anterior: se pide la clave una vez más.
+const SESSION_VERSION = 2;
 
 const getStoredSession = () => {
   try {
@@ -37,27 +46,86 @@ const clearStoredSession = () => {
   }
 };
 
-const validateAndReject = async (email) => {
-  const validation = await validateInvestor(email);
-  if (validation.valid) return null;
-
-  if (validation.error === 'Investor not found in database') {
+const validationMessage = (error) => {
+  if (error === 'Investor not found in database') {
     return i18n.t('auth.validation.notRegistered');
   }
-  if (validation.error === 'Investor account is not active') {
+  if (error === 'Investor account is not active') {
     return i18n.t('auth.validation.inactive');
   }
-  if (validation.error) {
-    return i18n.t('auth.validation.generic', { error: validation.error });
+  if (error) {
+    return i18n.t('auth.validation.generic', { error });
   }
   return i18n.t('auth.validation.unauthorized');
 };
+
+// null si el inversor puede seguir; si no, { notice } (hay que volver a
+// ingresar) o { error } (no es inversor o está inactivo).
+const validateAndReject = async (email) => {
+  const validation = await validateInvestor(email);
+  if (validation.valid) return null;
+  if (validation.error === 'SESSION_REQUIRED') {
+    return { notice: i18n.t('auth.notice.sessionExpired') };
+  }
+  return { error: validationMessage(validation.error) };
+};
+
+const firebaseEmail = (firebaseUser) =>
+  firebaseUser?.email ?? firebaseUser?.providerData?.[0]?.email ?? null;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [validationError, setValidationError] = useState(null);
   const [isValidated, setIsValidated] = useState(false);
+  // Aviso (no error) para la pantalla de ingreso: "ingresá de nuevo tu contraseña", "tu sesión venció".
+  const [authNotice, setAuthNotice] = useState(null);
+  const [reloginEmail, setReloginEmail] = useState(null);
+  const googleExchangeRef = useRef(null);
+
+  // Ingreso con Google: cambia la constancia de Firebase por la llave de Winbit,
+  // en silencio. Si el servidor no la entrega (todavía no configurado, sin
+  // conexión), la app sigue como antes. Solo corta si el mail no es de un
+  // inversor activo.
+  const ensureGoogleSession = useCallback(async (firebaseUser) => {
+    if (getTokenFor(firebaseEmail(firebaseUser))) return { rejected: false, hasToken: true };
+
+    if (!googleExchangeRef.current) {
+      googleExchangeRef.current = (async () => {
+        try {
+          const idToken = await firebaseUser.getIdToken();
+          const result = await loginWithGoogleIdToken(idToken);
+          if (result?.code === 'not_registered') {
+            return { rejected: true, message: validationMessage('Investor not found in database') };
+          }
+          if (result?.code === 'inactive') {
+            return { rejected: true, message: validationMessage('Investor account is not active') };
+          }
+          return { rejected: false, hasToken: Boolean(result) && !result.error };
+        } catch {
+          return { rejected: false, hasToken: false };
+        } finally {
+          googleExchangeRef.current = null;
+        }
+      })();
+    }
+    return googleExchangeRef.current;
+  }, []);
+
+  // La llave venció o la cerraron (desde el admin o al cambiar la clave en otro
+  // dispositivo): se cierra todo y se pide ingresar de nuevo.
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        clearStoredSession();
+        setUser(null);
+        setAuthNotice(i18n.t('auth.notice.sessionExpired'));
+        Promise.resolve()
+          .then(() => signOut(auth))
+          .catch(() => {});
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (isDevBypassEnabled()) {
@@ -73,13 +141,30 @@ export const AuthProvider = ({ children }) => {
       const storedSession = getStoredSession();
       if (!storedSession) return;
 
-      const errorMessage = await validateAndReject(storedSession.email);
-      if (cancelled) return;
-
-      if (errorMessage) {
+      const hasToken = Boolean(getTokenFor(storedSession.email));
+      if (!hasToken && storedSession.v !== SESSION_VERSION) {
         clearStoredSession();
         setUser(null);
-        setValidationError(errorMessage);
+        setReloginEmail(storedSession.email);
+        setAuthNotice(i18n.t('auth.notice.reenterPassword'));
+        setIsValidated(true);
+        setLoading(false);
+        return;
+      }
+
+      const rejection = await validateAndReject(storedSession.email);
+      if (cancelled) return;
+
+      if (rejection) {
+        clearStoredSession();
+        clearSessionToken();
+        setUser(null);
+        if (rejection.notice) {
+          setReloginEmail(storedSession.email);
+          setAuthNotice(rejection.notice);
+        } else {
+          setValidationError(rejection.error);
+        }
         setIsValidated(true);
         setLoading(false);
         return;
@@ -96,14 +181,22 @@ export const AuthProvider = ({ children }) => {
 
     bootstrapStoredSession();
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (cancelled) return;
 
       if (currentUser) {
         const session = getStoredSession();
         if (!session || session.authMethod !== 'email') {
-          setUser(currentUser);
           clearStoredSession();
+          const outcome = await ensureGoogleSession(currentUser);
+          if (cancelled) return;
+          if (outcome.rejected) {
+            setUser(null);
+            setValidationError(outcome.message);
+            await signOut(auth);
+          } else {
+            setUser(currentUser);
+          }
         }
       } else if (!getStoredSession()) {
         setUser((prev) => {
@@ -122,18 +215,26 @@ export const AuthProvider = ({ children }) => {
       cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [ensureGoogleSession]);
 
   const loginWithGoogle = async () => {
     setValidationError(null);
+    setAuthNotice(null);
     setIsValidated(false);
 
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const errorMessage = await validateAndReject(result.user.email);
+      const outcome = await ensureGoogleSession(result.user);
+      let errorMessage = outcome.rejected ? outcome.message : null;
+      // Sin llave (servidor viejo o sin configurar): se valida como antes.
+      if (!errorMessage && !outcome.hasToken) {
+        const rejection = await validateAndReject(firebaseEmail(result.user));
+        errorMessage = rejection?.error ?? rejection?.notice ?? null;
+      }
       if (errorMessage) {
         setValidationError(errorMessage);
         setIsValidated(true);
+        clearSessionToken();
         await signOut(auth);
         return { user: null, error: { code: 'auth/unauthorized', message: errorMessage } };
       }
@@ -172,9 +273,16 @@ export const AuthProvider = ({ children }) => {
       authMethod: 'email',
     };
 
-    storeSession({ email: result.data.email, name: result.data.name, authMethod: 'email' });
+    storeSession({
+      email: result.data.email,
+      name: result.data.name,
+      authMethod: 'email',
+      v: SESSION_VERSION,
+    });
     setUser(investorUser);
     setValidationError(null);
+    setAuthNotice(null);
+    setReloginEmail(null);
     setIsValidated(true);
 
     return { user: investorUser, error: null };
@@ -193,6 +301,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = useCallback(async () => {
     try {
+      await logoutSession();
       clearStoredSession();
       setUser(null);
       await signOut(auth);
@@ -217,6 +326,9 @@ export const AuthProvider = ({ children }) => {
     logout,
     validationError,
     clearValidationError: () => setValidationError(null),
+    authNotice,
+    reloginEmail,
+    clearAuthNotice: () => setAuthNotice(null),
     isValidated,
   };
 

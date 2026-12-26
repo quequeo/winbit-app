@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthProvider } from './AuthProvider';
 import { AuthContext } from './AuthContext';
@@ -20,18 +20,22 @@ vi.mock('../../../services/firebase', () => ({
 vi.mock('../../../services/api', () => ({
   validateInvestor: vi.fn(() => Promise.resolve({ valid: true })),
   loginWithEmailPassword: vi.fn(),
+  loginWithGoogleIdToken: vi.fn(),
+  logoutSession: vi.fn(() => Promise.resolve()),
 }));
 
-import { validateInvestor } from '../../../services/api';
+import { validateInvestor, loginWithGoogleIdToken, logoutSession } from '../../../services/api';
+import { storeSessionToken, notifySessionExpired } from '../../../services/sessionToken';
 
 const ContextConsumer = () => {
-  const { user, loading, loginWithGoogle, loginWithEmail, logout, validationError } =
+  const { user, loading, loginWithGoogle, loginWithEmail, logout, validationError, authNotice } =
     useContext(AuthContext);
   return (
     <div>
       <div>{loading ? 'loading' : 'ready'}</div>
       <div>{user?.email ?? 'no-user'}</div>
       {validationError && <div data-testid="validation-error">{validationError}</div>}
+      {authNotice && <div data-testid="auth-notice">{authNotice}</div>}
       <button onClick={loginWithGoogle}>loginGoogle</button>
       <button onClick={() => loginWithEmail('a@b.com', 'pass123')}>loginEmail</button>
       <button onClick={logout}>logout</button>
@@ -157,7 +161,7 @@ describe('AuthProvider', () => {
   });
 
   it('restores user from stored session on mount after validation', async () => {
-    const session = { email: 'stored@example.com', name: 'Stored', authMethod: 'email' };
+    const session = { email: 'stored@example.com', name: 'Stored', authMethod: 'email', v: 2 };
     vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(JSON.stringify(session));
     onAuthStateChanged.mockImplementation((_auth, cb) => {
       cb(null);
@@ -182,7 +186,7 @@ describe('AuthProvider', () => {
       valid: false,
       error: 'Investor account is not active',
     });
-    const session = { email: 'inactive@example.com', name: 'Inactive', authMethod: 'email' };
+    const session = { email: 'inactive@example.com', name: 'Inactive', authMethod: 'email', v: 2 };
     vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(JSON.stringify(session));
     onAuthStateChanged.mockImplementation((_auth, cb) => {
       cb(null);
@@ -318,6 +322,146 @@ describe('AuthProvider', () => {
 
     await waitFor(() => {
       expect(signInWithPopup).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('session token (llave del servidor)', () => {
+    const googleUser = (email = 'g@gmail.com') => ({
+      email,
+      getIdToken: vi.fn(() => Promise.resolve('firebase-id-token')),
+    });
+
+    const renderProvider = () =>
+      render(
+        <AuthProvider>
+          <ContextConsumer />
+        </AuthProvider>,
+      );
+
+    it('asks once for the password again when the stored session is from the previous app', async () => {
+      globalThis.localStorage.setItem(
+        'winbit_session',
+        JSON.stringify({ email: 'old@example.com', name: 'Old', authMethod: 'email' }),
+      );
+
+      renderProvider();
+
+      expect(await screen.findByTestId('auth-notice')).toHaveTextContent(
+        'Por seguridad, ingresá de nuevo tu contraseña.',
+      );
+      expect(screen.getByText('no-user')).toBeInTheDocument();
+      expect(validateInvestor).not.toHaveBeenCalled();
+      expect(globalThis.localStorage.getItem('winbit_session')).toBeNull();
+    });
+
+    it('restores a password session that already has its token', async () => {
+      globalThis.localStorage.setItem(
+        'winbit_session',
+        JSON.stringify({ email: 'ana@example.com', name: 'Ana', authMethod: 'email' }),
+      );
+      storeSessionToken({ token: 'tok', email: 'ana@example.com' });
+
+      renderProvider();
+
+      expect(await screen.findByText('ana@example.com')).toBeInTheDocument();
+      expect(screen.queryByTestId('auth-notice')).not.toBeInTheDocument();
+    });
+
+    it('gets the token silently for a Google user', async () => {
+      const user = googleUser();
+      loginWithGoogleIdToken.mockResolvedValueOnce({ data: { email: 'g@gmail.com' }, error: null });
+      onAuthStateChanged.mockImplementation((_auth, cb) => {
+        cb(user);
+        return () => {};
+      });
+
+      renderProvider();
+
+      expect(await screen.findByText('g@gmail.com')).toBeInTheDocument();
+      expect(loginWithGoogleIdToken).toHaveBeenCalledWith('firebase-id-token');
+      expect(screen.queryByTestId('auth-notice')).not.toBeInTheDocument();
+    });
+
+    it('does not ask for a new token when the Google user already has one', async () => {
+      storeSessionToken({ token: 'tok', email: 'g@gmail.com' });
+      onAuthStateChanged.mockImplementation((_auth, cb) => {
+        cb(googleUser());
+        return () => {};
+      });
+
+      renderProvider();
+
+      expect(await screen.findByText('g@gmail.com')).toBeInTheDocument();
+      expect(loginWithGoogleIdToken).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Google user in when the server cannot give a token yet', async () => {
+      loginWithGoogleIdToken.mockResolvedValueOnce({
+        data: null,
+        error: 'no disponible',
+        code: 'google_unavailable',
+      });
+      onAuthStateChanged.mockImplementation((_auth, cb) => {
+        cb(googleUser());
+        return () => {};
+      });
+
+      renderProvider();
+
+      expect(await screen.findByText('g@gmail.com')).toBeInTheDocument();
+    });
+
+    it('signs out a Google user that is not an investor', async () => {
+      loginWithGoogleIdToken.mockResolvedValueOnce({
+        data: null,
+        error: 'Investor not found in database',
+        code: 'not_registered',
+      });
+      onAuthStateChanged.mockImplementation((_auth, cb) => {
+        cb(googleUser('stranger@gmail.com'));
+        return () => {};
+      });
+
+      renderProvider();
+
+      expect(await screen.findByTestId('validation-error')).toHaveTextContent(
+        /No estás registrado como inversor/,
+      );
+      expect(screen.getByText('no-user')).toBeInTheDocument();
+      expect(signOut).toHaveBeenCalled();
+    });
+
+    it('sends the user to sign in again when the server says the session expired', async () => {
+      globalThis.localStorage.setItem(
+        'winbit_session',
+        JSON.stringify({ email: 'ana@example.com', name: 'Ana', authMethod: 'email', v: 2 }),
+      );
+      storeSessionToken({ token: 'tok', email: 'ana@example.com' });
+      signOut.mockResolvedValue();
+
+      renderProvider();
+      expect(await screen.findByText('ana@example.com')).toBeInTheDocument();
+
+      act(() => notifySessionExpired());
+
+      expect(await screen.findByTestId('auth-notice')).toHaveTextContent(
+        'Tu sesión venció. Ingresá de nuevo.',
+      );
+      expect(screen.getByText('no-user')).toBeInTheDocument();
+      expect(globalThis.localStorage.getItem('winbit_session')).toBeNull();
+    });
+
+    it('logout closes the session on the server', async () => {
+      onAuthStateChanged.mockImplementation((_auth, cb) => {
+        cb({ email: 'test@example.com' });
+        return () => {};
+      });
+      signOut.mockResolvedValueOnce();
+
+      renderProvider();
+      fireEvent.click(screen.getByText('logout'));
+
+      await waitFor(() => expect(logoutSession).toHaveBeenCalledTimes(1));
     });
   });
 });

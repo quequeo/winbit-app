@@ -127,8 +127,14 @@ winbit-app/
 
 ## 4) Flujo de autenticación
 
-1. Usuario inicia sesión con **Google** (Firebase Auth popup) **o email/contraseña** (API + sesión `winbit_session`).
-2. `AuthProvider` valida el email contra `GET /api/public/investor/:email` (o validación equivalente vía login email).
+1. Usuario inicia sesión con **Google** (Firebase Auth popup) **o email/contraseña** (API + sesión `winbit_session`, con `v: 2`).
+2. El servidor entrega una **llave de sesión** (token, 30 días desde el último uso) que se guarda en `localStorage` (`winbit_api_token`, `src/services/sessionToken.js`) junto con el email de su dueño. Con Google, `AuthProvider` la pide en silencio: `currentUser.getIdToken()` → `POST /auth/google`. Con clave, la devuelve `POST /auth/login`.
+   - Todo pedido a la API pública pasa por `apiFetch` (`src/services/api.js`), que suma `Authorization: Bearer <token>`. Ante un 401 con `code: "session_required"` borra la llave y `AuthProvider` manda a `/login` con el aviso "Tu sesión venció".
+   - Una sesión por clave de la versión anterior (sin `v` y sin llave) se cierra una sola vez con el aviso "Por seguridad, ingresá de nuevo tu contraseña" y el email ya cargado.
+   - Si el servidor no entrega llave (503 `google_unavailable`, sin conexión), la app sigue como antes (modo convivencia del servidor).
+   - Logout: `POST /auth/logout` cierra la sesión de ese dispositivo en el servidor.
+   - "¿Olvidaste tu contraseña?" (en el ingreso con clave) pide un enlace por mail (`POST /auth/password_reset`); el enlace abre `/reset-password?token=...` (`ResetPasswordPage`, pública), que elige la clave nueva (`POST /auth/password_reset/confirm`).
+   - `AuthProvider` valida el email contra `GET /api/public/investor/:email` al restaurar una sesión por clave.
 3. Si no existe o está inactivo → logout automático + mensaje de error i18n.
 4. Si está activo → acceso permitido, datos del inversor disponibles.
 5. `ProtectedRoute` verifica auth. Si no autenticado → redirect a `/login`.
@@ -175,15 +181,16 @@ winbit-app/
 
 ## 7) Páginas
 
-| Ruta            | Componente         | Descripción                           |
-| --------------- | ------------------ | ------------------------------------- |
-| `/login`        | `LoginPage`        | Login con Google.                     |
-| `/`             | `DashboardPage`    | Balance, KPIs, gráfico TWR.           |
-| `/history`      | `HistoryPage`      | Historial de movimientos con detalle. |
-| `/operating`    | `OperatingPage`    | Resultados operativos.                |
-| `/requests`     | `RequestsPage`     | Solicitudes de depósito/retiro.       |
-| `/wallets`      | `WalletsPage`      | Billeteras para depósitos.            |
-| `/unauthorized` | `UnauthorizedPage` | Acceso denegado.                      |
+| Ruta              | Componente          | Descripción                                          |
+| ----------------- | ------------------- | ---------------------------------------------------- |
+| `/login`          | `LoginPage`         | Login con Google.                                    |
+| `/reset-password` | `ResetPasswordPage` | Elegir clave nueva con el enlace del mail (pública). |
+| `/`               | `DashboardPage`     | Balance, KPIs, gráfico TWR.                          |
+| `/history`        | `HistoryPage`       | Historial de movimientos con detalle.                |
+| `/operating`      | `OperatingPage`     | Resultados operativos.                               |
+| `/requests`       | `RequestsPage`      | Solicitudes de depósito/retiro.                      |
+| `/wallets`        | `WalletsPage`       | Billeteras para depósitos.                           |
+| `/unauthorized`   | `UnauthorizedPage`  | Acceso denegado.                                     |
 
 ## 8) Componentes UI
 

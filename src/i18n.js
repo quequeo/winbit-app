@@ -151,6 +151,29 @@ const resources = {
             'Iniciaste sesión con Google. Si quieres usar contraseña, pídele al administrador que te configure una.',
           devInfo: 'Esta sesión de desarrollo no admite cambio de contraseña.',
         },
+        notice: {
+          reenterPassword: 'Por seguridad, ingresá de nuevo tu contraseña.',
+          sessionExpired: 'Tu sesión venció. Ingresá de nuevo.',
+        },
+        forgot: {
+          link: '¿Olvidaste tu contraseña?',
+          hint: 'Escribí tu email y te mandamos un enlace para elegir una contraseña nueva.',
+          submit: 'Enviar enlace',
+          sending: 'Enviando...',
+          sent: 'Si el email corresponde a una cuenta de Winbit, te enviamos un enlace. Revisá tu correo (y la carpeta de spam).',
+          back: 'Volver a ingresar con contraseña',
+        },
+        reset: {
+          title: 'Elegí una contraseña nueva',
+          subtitle:
+            'Mínimo 6 caracteres. Al cambiarla se cierra la sesión en todos tus dispositivos.',
+          submit: 'Guardar contraseña',
+          saving: 'Guardando...',
+          success: 'Listo, ya podés ingresar con tu nueva contraseña.',
+          invalidLink:
+            'El enlace venció o ya se usó. Pedí uno nuevo desde "¿Olvidaste tu contraseña?".',
+          goToLogin: 'Ir a ingresar',
+        },
         validation: {
           unauthorized: 'No estás autorizado para acceder a este portal.',
           notRegistered: 'No estás registrado como inversor. Contacta a {{supportEmail}}',
@@ -957,6 +980,28 @@ const resources = {
           googleInfo:
             'You signed in with Google. If you want to use a password, ask the administrator to set one up for you.',
           devInfo: 'This development session does not support password changes.',
+        },
+        notice: {
+          reenterPassword: 'For your security, please enter your password again.',
+          sessionExpired: 'Your session expired. Please sign in again.',
+        },
+        forgot: {
+          link: 'Forgot your password?',
+          hint: 'Enter your email and we will send you a link to choose a new password.',
+          submit: 'Send link',
+          sending: 'Sending...',
+          sent: 'If the email belongs to a Winbit account, we sent you a link. Check your inbox (and spam folder).',
+          back: 'Back to password sign-in',
+        },
+        reset: {
+          title: 'Choose a new password',
+          subtitle: 'At least 6 characters. Changing it signs you out on all your devices.',
+          submit: 'Save password',
+          saving: 'Saving...',
+          success: 'Done, you can now sign in with your new password.',
+          invalidLink:
+            'The link expired or was already used. Request a new one from "Forgot your password?".',
+          goToLogin: 'Go to sign in',
         },
         validation: {
           unauthorized: 'You are not authorized to access this portal.',

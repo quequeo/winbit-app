@@ -4,6 +4,12 @@
  */
 
 import { normalizeOperatingDirection } from '../utils/operatingTrade';
+import {
+  clearSessionToken,
+  getSessionToken,
+  notifySessionExpired,
+  storeSessionToken,
+} from './sessionToken';
 
 const getApiUrl = () => {
   // En dev, usar rutas relativas: Vite proxya /api al backend (evita CORS si el puerto no es 5173).
@@ -19,11 +25,33 @@ const API_BASE_URL = getApiUrl();
 const PUBLIC_API_PREFIX = '/api/public/v1';
 
 /**
- * Fetch wrapper que silencia errores 404 en la consola
- * Los 404 son esperados cuando un inversor no existe o está inactivo
+ * fetch de la API pública con la llave de sesión: suma `Authorization: Bearer`
+ * cuando hay llave. Si el servidor responde 401 `session_required` (la llave
+ * venció, la cerraron o el servidor ya no acepta pedidos sin llave), borra la
+ * llave y avisa para que la app mande a iniciar sesión de nuevo.
  */
-const silentFetch = async (url, options = {}) => {
-  const response = await fetch(url, options);
+export const apiFetch = async (url, options = {}) => {
+  const token = getSessionToken();
+  const init = token
+    ? {
+        ...options,
+        headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
+      }
+    : options;
+
+  const response = await fetch(url, init);
+
+  if (response?.status === 401 && typeof response.clone === 'function') {
+    const body = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (body?.code === 'session_required') {
+      clearSessionToken();
+      notifySessionExpired();
+    }
+  }
+
   return response;
 };
 
@@ -41,7 +69,7 @@ export const getInvestorData = async (email) => {
     const encodedEmail = encodeURIComponent(email);
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}`;
 
-    const response = await fetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -152,7 +180,7 @@ export const getInvestorHistory = async (email) => {
     const encodedEmail = encodeURIComponent(email);
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}/history`;
 
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -233,7 +261,7 @@ export const getStrategyOperations = async ({ from, to } = {}) => {
     if (to) params.set('to', to);
     const qs = params.toString();
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/strategy_operations${qs ? `?${qs}` : ''}`;
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -271,7 +299,7 @@ export const getStrategyOperations = async ({ from, to } = {}) => {
 export const getWallets = async () => {
   try {
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/wallets`;
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       throw new Error(`API Error: ${response.status}`);
@@ -291,7 +319,7 @@ export const getWallets = async () => {
 export const getDepositOptions = async () => {
   try {
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/deposit_options`;
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       throw new Error(`API Error: ${response.status}`);
@@ -312,7 +340,7 @@ export const getDepositOptions = async () => {
 export const getPaymentMethods = async (flow = 'withdrawal') => {
   try {
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/payment_methods?flow=${encodeURIComponent(flow)}`;
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -340,7 +368,7 @@ export const getWithdrawalFeePreview = async (email, amount, { replacesRequestId
       : '';
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}/withdrawal_fee_preview?amount=${amount}${replaces}`;
 
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -376,7 +404,7 @@ export const createInvestorRequest = async (requestData) => {
       ? { ...rest, replacesRequestId: toRequestId(replacesRequestId) }
       : rest;
 
-    const response = await silentFetch(url, {
+    const response = await apiFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -414,7 +442,7 @@ export const cancelInvestorRequest = async (email, requestId) => {
     }
 
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/requests/${encodeURIComponent(id)}/cancel`;
-    const response = await silentFetch(url, {
+    const response = await apiFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
@@ -442,7 +470,7 @@ export const cancelInvestorRequest = async (email, requestId) => {
  */
 export const getPushConfig = async () => {
   try {
-    const response = await silentFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/config`);
+    const response = await apiFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/config`);
     if (!response.ok) return { data: null, error: `API Error: ${response.status}` };
     const result = await response.json();
     return { data: result.data, error: null };
@@ -458,7 +486,7 @@ export const getPushConfig = async () => {
  */
 export const savePushSubscription = async (email, subscription) => {
   try {
-    const response = await silentFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/subscriptions`, {
+    const response = await apiFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/subscriptions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -481,7 +509,7 @@ export const savePushSubscription = async (email, subscription) => {
 /** Desactiva los avisos de este dispositivo. */
 export const deletePushSubscription = async (endpoint) => {
   try {
-    const response = await silentFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/subscriptions`, {
+    const response = await apiFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/push/subscriptions`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint }),
@@ -492,11 +520,19 @@ export const deletePushSubscription = async (endpoint) => {
   }
 };
 
+/** Guarda la llave que devolvió el servidor, si la devolvió (un servidor viejo no la manda). */
+const keepSessionToken = (result) => {
+  const email = result?.investor?.email;
+  if (!result?.token || !email) return false;
+  storeSessionToken({ token: result.token, expiresAt: result.expiresAt, email });
+  return true;
+};
+
 /**
- * Login con email y contraseña
+ * Login con email y contraseña. Si el servidor entrega llave de sesión, queda guardada.
  * @param {string} email
  * @param {string} password
- * @returns {Promise<{data: object | null, error: string | null}>}
+ * @returns {Promise<{data: object | null, hasToken: boolean, error: string | null}>}
  */
 export const loginWithEmailPassword = async (email, password) => {
   try {
@@ -509,13 +545,114 @@ export const loginWithEmailPassword = async (email, password) => {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      return { data: null, error: errorData.error || `Error: ${response.status}` };
+      return { data: null, hasToken: false, error: errorData.error || `Error: ${response.status}` };
     }
 
     const result = await response.json();
-    return { data: result.investor, error: null };
+    clearSessionToken();
+    const hasToken = keepSessionToken(result);
+    return { data: result.investor, hasToken, error: null };
   } catch (error) {
-    return { data: null, error: error.message };
+    return { data: null, hasToken: false, error: error.message };
+  }
+};
+
+/**
+ * Cambia la constancia de Google (Firebase ID token) por la llave de sesión de Winbit.
+ * @param {string} idToken - de `firebaseUser.getIdToken()`
+ * @returns {Promise<{data: object | null, error: string | null, code: string | null, status: number | null}>}
+ *   code: 'not_registered' | 'inactive' (403), 'invalid_google_token' (401),
+ *   'google_unavailable' (503, el servidor todavía no lo tiene configurado).
+ */
+export const loginWithGoogleIdToken = async (idToken) => {
+  try {
+    const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/auth/google`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        data: null,
+        error: result.error || `Error: ${response.status}`,
+        code: result.code ?? null,
+        status: response.status,
+      };
+    }
+
+    clearSessionToken();
+    keepSessionToken(result);
+    return { data: result.investor, error: null, code: null, status: response.status };
+  } catch (error) {
+    return { data: null, error: error.message, code: null, status: null };
+  }
+};
+
+/** Cierra la sesión de este dispositivo en el servidor y borra la llave. */
+export const logoutSession = async () => {
+  const hadToken = Boolean(getSessionToken());
+  try {
+    if (hadToken) {
+      await apiFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/auth/logout`, { method: 'POST' });
+    }
+  } catch {
+    // sin conexión: igual se borra la llave del dispositivo
+  } finally {
+    clearSessionToken();
+  }
+};
+
+/**
+ * "Olvidé mi contraseña": el servidor manda un enlace por mail. Responde lo
+ * mismo exista o no la cuenta.
+ * @param {string} email
+ * @returns {Promise<{message: string | null, error: string | null}>}
+ */
+export const requestPasswordReset = async (email) => {
+  try {
+    const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/auth/password_reset`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) return { message: null, error: result.error || `Error: ${response.status}` };
+    return { message: result.message ?? null, error: null };
+  } catch (error) {
+    return { message: null, error: error.message };
+  }
+};
+
+/**
+ * Elige la contraseña nueva con el enlace del mail.
+ * @param {string} token - el del enlace
+ * @param {string} newPassword
+ * @returns {Promise<{success: boolean, error: string | null, code: string | null}>}
+ *   code 'invalid_reset_token': el enlace venció o ya se usó.
+ */
+export const confirmPasswordReset = async (token, newPassword) => {
+  try {
+    const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/auth/password_reset/confirm`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, new_password: newPassword }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        success: false,
+        error: result.error || `Error: ${response.status}`,
+        code: result.code ?? null,
+      };
+    }
+    return { success: true, error: null, code: null };
+  } catch (error) {
+    return { success: false, error: error.message, code: null };
   }
 };
 
@@ -529,7 +666,7 @@ export const loginWithEmailPassword = async (email, password) => {
 export const changeInvestorPassword = async (email, currentPassword, newPassword) => {
   try {
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/auth/change_password`;
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -564,7 +701,12 @@ export const validateInvestor = async (email) => {
     const encodedEmail = encodeURIComponent(email);
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}`;
 
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
+
+    if (response.status === 401) {
+      // La llave venció o la cerraron (apiFetch ya avisó): hay que volver a ingresar.
+      return { valid: false, investor: null, error: 'SESSION_REQUIRED' };
+    }
 
     if (response.status === 404) {
       // 404 es esperado cuando el inversor no existe - no es un error
@@ -636,7 +778,7 @@ export const downloadInvestorMonthlyReport = async (email, month) => {
     const query = month ? `?month=${encodeURIComponent(month)}` : '';
     const url = `${API_BASE_URL}${PUBLIC_API_PREFIX}/investor/${encodedEmail}/monthly_report${query}`;
 
-    const response = await silentFetch(url);
+    const response = await apiFetch(url);
 
     if (response.status === 404) {
       return { data: null, error: 'REPORT_NOT_FOUND' };
