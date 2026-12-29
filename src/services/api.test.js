@@ -12,6 +12,8 @@ import {
   changeInvestorPassword,
   loginWithEmailPassword,
   downloadInvestorMonthlyReport,
+  getWithdrawalsStatus,
+  WITHDRAWALS_PAUSED_CODE,
 } from './api';
 
 // Mock fetch globally
@@ -574,6 +576,24 @@ describe('api service', () => {
       expect(result.error).toContain('Invalid request');
     });
 
+    it('returns the server code when withdrawals are paused', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 423,
+        json: async () => ({ error: 'Los retiros están pausados', code: 'withdrawals_paused' }),
+      });
+
+      const result = await createInvestorRequest({
+        email: 'test@example.com',
+        type: 'WITHDRAWAL',
+        amount: 100,
+      });
+
+      expect(result.data).toBeNull();
+      expect(result.code).toBe(WITHDRAWALS_PAUSED_CODE);
+      expect(result.error).toBe('Los retiros están pausados');
+    });
+
     it('sends replacesRequestId as the bare UUID when correcting a request', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -625,7 +645,32 @@ describe('api service', () => {
       expect(result).toEqual({
         data: null,
         error: 'La solicitud original ya fue procesada y no se puede corregir',
+        code: null,
       });
+    });
+  });
+
+  describe('getWithdrawalsStatus', () => {
+    it('returns the pause state', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { paused: true, message: 'pausados' } }),
+      });
+
+      const result = await getWithdrawalsStatus();
+
+      expect(result).toEqual({ data: { paused: true, message: 'pausados' }, error: null });
+      expect(mockFetch.mock.calls[0][0]).toContain('/api/public/v1/withdrawals/status');
+    });
+
+    it('returns an error when the server fails', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+
+      const result = await getWithdrawalsStatus();
+
+      expect(result.data).toBeNull();
+      expect(result.error).toBe('API Error: 500');
     });
   });
 

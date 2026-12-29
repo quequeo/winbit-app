@@ -11,8 +11,13 @@ import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
 import { ConfirmModal } from '../../ui/ConfirmModal';
 import { DisclaimerCard } from '../../ui/DisclaimerCard';
-import { createInvestorRequest, getWithdrawalFeePreview } from '../../../services/api';
+import {
+  createInvestorRequest,
+  getWithdrawalFeePreview,
+  WITHDRAWALS_PAUSED_CODE,
+} from '../../../services/api';
 import { usePaymentMethods } from '../../../hooks/usePaymentMethods';
+import { useWithdrawalsStatus } from '../../../hooks/useWithdrawalsStatus';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { parseRequestIdFromHistoryId } from '../../../utils/requestHistory';
 import { useTranslation } from 'react-i18next';
@@ -51,6 +56,7 @@ export const WithdrawalForm = ({
     loading: methodsLoading,
     error: methodsError,
   } = usePaymentMethods('withdrawal');
+  const { paused: withdrawalsPaused, markPaused } = useWithdrawalsStatus();
 
   const paymentMethods = useMemo(() => normalizeWithdrawalPaymentMethods(apiMethods), [apiMethods]);
 
@@ -181,6 +187,8 @@ export const WithdrawalForm = ({
       setNetwork('');
       setWalletAddress('');
       setLemontag('');
+    } else if (apiResult.code === WITHDRAWALS_PAUSED_CODE) {
+      markPaused();
     } else {
       setMessage({
         type: 'error',
@@ -191,6 +199,7 @@ export const WithdrawalForm = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (withdrawalsPaused) return;
     if (!validate()) return;
 
     setLoading(true);
@@ -274,6 +283,14 @@ export const WithdrawalForm = ({
               onDismiss={loading ? undefined : onCorrectionDismiss}
             />
           ) : null}
+
+          {withdrawalsPaused && (
+            <div role="status">
+              <DisclaimerCard title={t('withdrawals.paused.title')}>
+                {t('withdrawals.paused.message')}
+              </DisclaimerCard>
+            </div>
+          )}
 
           {methodsError && (
             <p className="text-xs text-text-muted" role="status">
@@ -433,7 +450,7 @@ export const WithdrawalForm = ({
 
           <Button
             type="submit"
-            disabled={loading || methodsLoading}
+            disabled={loading || methodsLoading || withdrawalsPaused}
             className="w-full withdrawal-submit-btn"
           >
             <span className="withdrawal-submit-btn__text">

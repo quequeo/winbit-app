@@ -386,9 +386,31 @@ export const createInvestorRequest = async (requestData) => {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `API Error: ${response.status}`);
+      return {
+        data: null,
+        error: errorData.error || `API Error: ${response.status}`,
+        code: errorData.code ?? null,
+      };
     }
 
+    const result = await response.json();
+    return { data: result.data, error: null };
+  } catch (error) {
+    return { data: null, error: error.message };
+  }
+};
+
+/** Código con el que el servidor rechaza un retiro mientras están pausados. */
+export const WITHDRAWALS_PAUSED_CODE = 'withdrawals_paused';
+
+/**
+ * Si los retiros están pausados (interruptor de emergencia del admin).
+ * @returns {Promise<{data: {paused: boolean, message: string|null} | null, error: string | null}>}
+ */
+export const getWithdrawalsStatus = async () => {
+  try {
+    const response = await silentFetch(`${API_BASE_URL}${PUBLIC_API_PREFIX}/withdrawals/status`);
+    if (!response.ok) return { data: null, error: `API Error: ${response.status}` };
     const result = await response.json();
     return { data: result.data, error: null };
   } catch (error) {

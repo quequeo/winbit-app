@@ -434,6 +434,11 @@ const resources = {
       withdrawals: {
         title: 'Retiros',
         formTitle: 'Solicitar retiro',
+        paused: {
+          title: 'Retiros pausados',
+          message:
+            'Los retiros están pausados momentáneamente por una revisión de seguridad. Tus fondos están a salvo. Te avisamos apenas se reanuden.',
+        },
         subtitle: 'Solicita un retiro de tu capital disponible.',
         availableBalance: 'Capital disponible',
         availableForWithdrawal: 'Capital disponible para retiro',
@@ -1240,6 +1245,11 @@ const resources = {
       withdrawals: {
         title: 'Withdrawals',
         formTitle: 'Request withdrawal',
+        paused: {
+          title: 'Withdrawals paused',
+          message:
+            'Withdrawals are temporarily paused for a security review. Your funds are safe. We will let you know as soon as they resume.',
+        },
         subtitle: 'Request a withdrawal from your available capital.',
         availableBalance: 'Available capital',
         availableForWithdrawal: 'Capital available for withdrawal',
