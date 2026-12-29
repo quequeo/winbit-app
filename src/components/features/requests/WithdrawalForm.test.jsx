@@ -2,13 +2,19 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WithdrawalForm } from './WithdrawalForm';
-import { createInvestorRequest, getWithdrawalFeePreview } from '../../../services/api';
+import {
+  createInvestorRequest,
+  getWithdrawalFeePreview,
+  getWithdrawalsStatus,
+} from '../../../services/api';
 import { usePaymentMethods } from '../../../hooks/usePaymentMethods';
 import { i18n } from '../../../i18n';
 
 vi.mock('../../../services/api', () => ({
   createInvestorRequest: vi.fn(),
   getWithdrawalFeePreview: vi.fn(),
+  getWithdrawalsStatus: vi.fn(),
+  WITHDRAWALS_PAUSED_CODE: 'withdrawals_paused',
 }));
 
 vi.mock('../../../hooks/usePaymentMethods', () => ({
@@ -83,6 +89,7 @@ const selectWithdrawalMethod = (label) => {
 describe('WithdrawalForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getWithdrawalsStatus.mockResolvedValue({ data: { paused: false, message: null }, error: null });
     usePaymentMethods.mockReturnValue({
       paymentMethods: MOCK_WITHDRAWAL_METHODS,
       loading: false,
@@ -240,6 +247,52 @@ describe('WithdrawalForm', () => {
 
     expect(await screen.findByText('Retiro solicitado')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Aceptar/i })).toBeInTheDocument();
+  });
+
+  it('shows the paused notice and disables the button when withdrawals are paused', async () => {
+    await i18n.changeLanguage('es');
+    getWithdrawalsStatus.mockResolvedValue({
+      data: { paused: true, message: 'pausados' },
+      error: null,
+    });
+
+    const { container } = renderWithQuery(
+      <WithdrawalForm userEmail="t@e.com" currentBalance={100} />,
+    );
+
+    expect(
+      await screen.findByText(
+        'Los retiros están pausados momentáneamente por una revisión de seguridad. Tus fondos están a salvo. Te avisamos apenas se reanuden.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solicitar retiro' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/Monto/), { target: { value: '50' } });
+    fireEvent.submit(container.querySelector('form'));
+    expect(getWithdrawalFeePreview).not.toHaveBeenCalled();
+  });
+
+  it('shows the paused notice when the server rejects the withdrawal because of the pause', async () => {
+    await i18n.changeLanguage('es');
+    getWithdrawalFeePreview.mockResolvedValueOnce(defaultPreview);
+    createInvestorRequest.mockResolvedValueOnce({
+      data: null,
+      error: 'Los retiros están pausados',
+      code: 'withdrawals_paused',
+    });
+
+    const { container } = renderWithQuery(
+      <WithdrawalForm userEmail="t@e.com" currentBalance={100} />,
+    );
+
+    selectWithdrawalMethod(/Efectivo USD/i);
+    fireEvent.change(screen.getByLabelText(/Monto/), { target: { value: '50' } });
+    fireEvent.submit(container.querySelector('form'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar solicitud' }));
+
+    expect(await screen.findByText('Retiros pausados')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solicitar retiro' })).toBeDisabled();
   });
 
   it('submits full withdrawal after confirm', async () => {
